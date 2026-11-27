@@ -101,7 +101,7 @@ export default function CheckoutPage() {
 
   const [serverQuote,setServerQuote]=useState<any>(null);
   const [quoteError,setQuoteError]=useState('');
-  useEffect(()=>{let current=true;setServerQuote(null);setQuoteError('');if(!state.cart.length)return;api.catalogue('/cart/quote',{method:'POST',body:JSON.stringify({items:state.cart.map(i=>({productId:Number(i.productId),variantId:i.variantId?Number(i.variantId):undefined,qty:i.quantity})),area:formData.area})}).then(q=>{if(current)setServerQuote(q)}).catch(e=>{if(current)setQuoteError(e.message)});return()=>{current=false}},[state.cart,formData.area]);
+  useEffect(()=>{let current=true;setServerQuote(null);setQuoteError('');if(!state.cart.length)return;api.catalogue('/cart/quote',{method:'POST',body:JSON.stringify({items:state.cart.map(i=>({productId:Number.isSafeInteger(Number(i.productId))?Number(i.productId):String(i.productId||''),sku:String(i.variantId||i.productId||''),variantId:i.variantId?String(i.variantId):undefined,qty:i.quantity})),area:formData.area})}).then(q=>{if(current)setServerQuote(q)}).catch(e=>{if(current)setQuoteError(e.message)});return()=>{current=false}},[state.cart,formData.area]);
 
   const currentGov = KUWAIT_GOVERNORATES_LIST.find(g => g.nameEn === formData.governorate) || KUWAIT_GOVERNORATES_LIST[0];
 

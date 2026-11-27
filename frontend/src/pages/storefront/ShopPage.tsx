@@ -7,7 +7,7 @@ import CardSlideshowControl from '../../components/CardSlideshowControl';
 import AccessibleDialog from '../../components/AccessibleDialog';
 import {useDiscovery} from '../../DiscoveryContext';
 import {loadCatalogue,factLabel,searchScore,facetKeys,productFacts,matchesFacets,type Facet} from '../../services/catalogueDiscovery';
-import type {ApiProductTemplate} from '../../services/api';
+import {api,type ApiProductTemplate} from '../../services/api';
 import {collectionFor,legacyCollection} from '../../services/storeCollections';
 import content from '../../content/search-pages.json';
 import {getInitialCatalogue} from '../../services/initialCatalogue';
@@ -18,7 +18,21 @@ export default function ShopPage(){
  const {i18n}=useTranslation(),ar=i18n.language==='ar-KW',say=(en:string,a:string)=>ar?a:en;
  const {category,collectionSlug}=useParams(),[params,setParams]=useSearchParams(),{saved,recent,openQuick}=useDiscovery();
  const [products,setProducts]=useState<ApiProductTemplate[]>(()=>getInitialCatalogue().products),[error,setError]=useState(''),[loading,setLoading]=useState(()=>!getInitialCatalogue().products.length),[open,setOpen]=useState(false),[attempt,setAttempt]=useState(0);
- useEffect(()=>{let active=true;if(products.length&&!attempt)return;setLoading(true);setError('');loadCatalogue().then(p=>{if(active)setProducts(p)}).catch(()=>{if(active)setError(say('The catalogue is unavailable. Please retry.','الكتالوج غير متاح. يرجى المحاولة مجدداً.'))}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[attempt]);
+ useEffect(()=>{
+  let active=true;
+  if(!products.length||attempt){
+   setLoading(true);setError('');
+   loadCatalogue().then(p=>{if(active)setProducts(p)}).catch(()=>{if(active)setError(say('The catalogue is unavailable. Please retry.','الكتالوج غير متاح. يرجى المحاولة مجدداً.'))}).finally(()=>{if(active)setLoading(false)});
+  }else{
+   // Live Najmi Hardware OS upstream refresh without slowing down initial render
+   fetch('/api/health').then(r=>r.ok?r.json():null).then(h=>{
+    if(h&&h.database==='connected'&&active){
+     api.getStorefrontProducts({take:100}).then(res=>{if(active&&res.items.length)setProducts(res.items)}).catch(()=>{});
+    }
+   }).catch(()=>{});
+  }
+  return()=>{active=false};
+ },[attempt]);
  const update=(key:string,value:string)=>setParams(old=>{const next=new URLSearchParams(old);value?next.set(key,value):next.delete(key);return next},{replace:true});
  const landing=content.collections.find(c=>c.slug===collectionSlug);
  const query=params.get('q')||'',collection=landing||collectionFor(params.get('collection')||legacyCollection(params)||null),listMode=params.get('list');

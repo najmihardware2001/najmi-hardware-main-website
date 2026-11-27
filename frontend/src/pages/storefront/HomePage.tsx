@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../StoreContext';
 import {loadCatalogue} from '../../services/catalogueDiscovery';
-import { type ApiProductTemplate } from '../../services/api';
+import { api, type ApiProductTemplate } from '../../services/api';
 import { BUSINESS_CONTACTS, generalQuoteUrl } from '../../services/businessContacts';
 import ProductCard from '../../components/ProductCard';
 import ManufacturingVideo from '../../components/ManufacturingVideo';
@@ -18,7 +18,21 @@ export default function HomePage() {
  const {dispatch,showToast}=useStore();
  const [finderOpen,setFinderOpen]=useState(false);
  const [products,setProducts]=useState<ApiProductTemplate[]>(()=>getInitialCatalogue().products),[loading,setLoading]=useState(()=>!getInitialCatalogue().products.length),[error,setError]=useState('');
- useEffect(()=>{let active=true;if(products.length)return;loadCatalogue().then(items=>{if(active)setProducts(items)}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[]);
+ const [banner,setBanner]=useState<{title_en:string;title_ar:string;subtitle_en:string;target_url:string}|null>(null);
+ useEffect(()=>{
+  let active=true;
+  if(!products.length){
+   loadCatalogue().then(items=>{if(active)setProducts(items)}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setLoading(false)});
+  }else{
+   fetch('/api/health').then(r=>r.ok?r.json():null).then(h=>{
+    if(h&&h.database==='connected'&&active){
+     api.getStorefrontProducts({take:100}).then(res=>{if(active&&res.items.length)setProducts(res.items)}).catch(()=>{});
+     fetch('/api/banners').then(r=>r.ok?r.json():null).then(b=>{if(active&&b?.banners?.[0])setBanner(b.banners[0])}).catch(()=>{});
+    }
+   }).catch(()=>{});
+  }
+  return()=>{active=false};
+ },[]);
  const byRef=(ref:string)=>products.find(p=>p.metadata?.parentReference===ref),hero=byRef('ROP-002')||products[0];
  const selected=['ROP-003','ROP-004','ROP-005','ROP-014','ROP-042','ROP-019','ROP-036','ROP-044'].map(byRef).filter((p):p is ApiProductTemplate=>!!p);
  const families=[
@@ -29,6 +43,15 @@ export default function HomePage() {
  ].filter(f=>f.product);
  const addCart=(event:React.MouseEvent,product:ApiProductTemplate)=>{event.preventDefault();const v=product.variants?.[0];if(!v?.purchaseEligible||!v.isInStock||v.pricingStatus!=='APPROVED'||v.retailPrice==null)return;dispatch({type:'ADD_TO_CART',payload:{productId:product.id,variantId:v.id,quantity:1,productName:product.name,productNameAr:product.nameAr,productCode:product.code,imageUrl:product.imageUrl,variantSku:v.sku,variantDiameter:v.diameterMm?`${v.diameterMm}mm`:undefined,variantLength:v.lengthValue?`${v.lengthValue} ${v.lengthUnit||'m'}`:undefined,variantColor:v.color,sellingUnit:v.sellingUnit,price:Number(v.retailPrice),isInStock:v.isInStock}});showToast(say('Added to cart','تمت الإضافة إلى السلة'))};
  return <div className="im-home">
+  {banner && (
+   <div className="im-service-strip" data-testid="najmi-live-banner" style={{background:'#0f172a',color:'#f8fafc'}}>
+    <div className="im-wrap">
+     <strong>{ar?(banner.title_ar||banner.title_en):banner.title_en}</strong>
+     {banner.subtitle_en && <span>{banner.subtitle_en}</span>}
+     <Link to={(banner.target_url||'/shop').replace(/^\/en(?=\/|$)/,'')||'/'} style={{color:'#5eead4',textDecoration:'underline'}}>{say('View offer','عرض المزيد')}</Link>
+    </div>
+   </div>
+  )}
   <section className="im-hero" aria-labelledby="home-title"><div className="im-wrap im-hero-grid">
    <div className="im-hero-copy"><p className="im-eyebrow">{say('NAJMI HARDWARE / KUWAIT','نجمي هاردوير / الكويت')}</p><h1 id="home-title">{say('Your Rope Supplier in Kuwait.','مورد الحبال في الكويت.')}</h1><p className="im-hero-intro">{say('Find your diameter, length and colour. Get the exact specification and a quote from our team in Shuwaikh.','اختر القطر والطول واللون. تواصل مع فريقنا في الشويخ لتأكيد المواصفات والحصول على عرض سعر.')}</p><div className="im-hero-actions"><Link to="/shop" className="btn btn-primary">{say('Explore products','استكشف المنتجات')}<span className="material-symbols-outlined im-direction" aria-hidden="true">arrow_forward</span></Link><Link to="/find" className="im-hero-contact">{say('Find my rope','ساعدني في اختيار الحبل')}<span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></Link></div><div className="im-hero-footnote"><span className="im-status-dot" aria-hidden="true"/>{say('Retail enquiries & wholesale supply','استفسارات التجزئة وتوريد الجملة')}</div></div>
    <div className="im-hero-visual"><span className="im-visual-label">{say('THE CORDAGE COLLECTION','مجموعة الحبال')}</span>{hero?<><Link to={'/product/'+hero.id} aria-label={ar?(hero.nameAr||hero.name):hero.name} className="im-hero-product"><BrandedProductImage src={hero.imageUrl} alt={ar?(hero.nameAr||hero.name):hero.name} width="1200" height="1200" sizes="(max-width: 700px) 180px, (max-width: 1100px) 300px, 360px" fetchPriority="high" loading="eager"/></Link><Link to={'/product/'+hero.id} className="im-hero-caption"><div><small>{hero.metadata?.parentReference}</small><strong>{ar?(hero.nameAr||hero.name):hero.name}</strong></div><span className="material-symbols-outlined im-direction" aria-hidden="true">arrow_forward</span></Link></>:<div className="im-loading" role="status">{loading?say('Loading the catalogue…','جارٍ تحميل الكتالوج…'):say('Explore our catalogue','استكشف الكتالوج')}</div>}</div>

@@ -26,6 +26,22 @@ export default {
    if(url.hostname==='www.najmihardware.com'){url.hostname='najmihardware.com';url.protocol='https:';return secure(Response.redirect(url.href,301))}
    if(url.pathname==='/api'||url.pathname.startsWith('/api/')){
     const body=request.method==='POST'?await jsonBody(request):{};
+    if(env.NAJMI_OS_API_URL){
+     const up=String(env.NAJMI_OS_API_URL).trim().replace(/\/+$/,'');
+     if(url.pathname==='/api/checkout'||url.pathname==='/api/catalogue/rfq'||url.pathname==='/api/rfq'){
+      const target=url.pathname==='/api/checkout'?'/api/v1/public/najmi/checkout':'/api/v1/public/najmi/rfq';
+      const r=await fetch(up+target,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      return secure(new Response(r.body,{status:r.status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}}));
+     }
+     if(url.pathname==='/api/products'||url.pathname==='/api/search'||url.pathname==='/api/health'||url.pathname==='/api/banners'){
+      const r=await fetch(up+'/api/v1/public/najmi/catalog'+(url.search||''));
+      if(r.ok){
+       const feed=await r.json();
+       if(url.pathname==='/api/health')return secure(Response.json({ok:true,service:'najmi-hardware-os-upstream',mode:'live_erp',database:'connected',products:(feed.products||[]).length||data.total}));
+       if(url.pathname==='/api/banners')return secure(Response.json({banners:feed.banners||[]}));
+      }
+     }
+    }
     const result=catalogue(url.pathname,url.searchParams,request.method==='HEAD'?'GET':request.method,body);
     return secure(Response.json(result.json,{status:result.status,headers:result.headers}));
    }

@@ -935,8 +935,9 @@ class ApiService {
           },
         },
         items: payload.items.map(i => ({
-          productId: Number(i.productId),
-          variantId: Number(i.variantId) || i.variantId,
+          productId: Number.isSafeInteger(Number(i.productId)) ? Number(i.productId) : String(i.productId || ''),
+          sku: String(i.variantId || i.productId || ''),
+          variantId: Number.isSafeInteger(Number(i.variantId)) ? Number(i.variantId) : String(i.variantId || ''),
           qty: i.quantity,
         })),
         notes: payload.notes,
