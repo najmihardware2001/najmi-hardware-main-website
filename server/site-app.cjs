@@ -17,6 +17,21 @@ function createSiteApp({dist=path.resolve(__dirname,'../frontend/dist'),data=req
   next();
  });
  app.use(createCatalogueApp(data));
+ if(process.env.NAJMI_OS_API_URL)app.get(/^(?:\/en)?\/product\/[^/]+\/?$/,async(req,res,next)=>{
+  try{
+   const worker=(await import('../cloudflare/worker.mjs')).default;
+   const response=await worker.fetch(new Request('http://localhost'+req.originalUrl,{method:req.method}),{
+    NAJMI_OS_API_URL:process.env.NAJMI_OS_API_URL,INDEXING_ENABLED:indexingEnabled?'true':'false',
+    ASSETS:{fetch:async(request)=>{
+     const file=path.resolve(dist,'.'+decodeURIComponent(new URL(request.url).pathname));
+     if(!file.startsWith(dist+path.sep))return new Response('Not found',{status:404});
+     try{return new Response(await fs.promises.readFile(file),{headers:{'Content-Type':'text/html; charset=utf-8'}})}catch{return new Response('Not found',{status:404})}
+    }},
+   });
+   for(const[key,value]of response.headers)res.set(key,value);
+   res.status(response.status).send(Buffer.from(await response.arrayBuffer()));
+  }catch(error){next(error)}
+ });
  app.get(/.*/,(req,res,next)=>{
   let decoded;try{decoded=decodeURIComponent(req.path);if(decoded.includes('\0'))throw Error()}catch{return res.status(400).type('text').send('Invalid URL')}
   const file=path.resolve(dist,'.'+decoded,'index.html');

@@ -27,7 +27,7 @@ test('container production keeps sitemap, media caches, private routes and genui
  const request=await server(t,true),home=await request('/en/');
  assert.equal(home.headers.get('x-robots-tag'),null);assert.equal(home.status,200);
  const robots=await request('/robots.txt');assert.ok((await robots.text()).includes('Sitemap: https://najmihardware.com/sitemap.xml'));
- const sitemap=await request('/sitemap-products.xml');assert.ok(sitemap.headers.get('content-type').includes('xml'));assert.equal(((await sitemap.text()).match(/<url>/g)||[]).length,116);
+ const sitemap=await request('/sitemap-products.xml');assert.ok(sitemap.headers.get('content-type').includes('xml'));assert.equal(((await sitemap.text()).match(/<url>/g)||[]).length,data.products.length*2);
  const photo=await request('/uploads/cotton-upright-20261028/ROP-003--black-upright.webp');assert.equal(photo.status,200);assert.ok(photo.headers.get('content-type').includes('image/webp'));assert.equal(photo.headers.get('cache-control'),'public, max-age=86400');
  for(const route of ['/cart','/en/cart','/admin/products','/en/quote/test']){
   const r=await request(route);assert.equal(r.status,200);assert.equal(r.headers.get('x-robots-tag'),'noindex, follow');assert.equal(r.headers.get('cache-control'),'private, no-store');

@@ -100,7 +100,7 @@ function createMockErpServer() {
  return { server, state };
 }
 
-test('Najmi OS live upstream bridge serves merged ERP products, banners, COD & WhatsApp settings, RFQ and COD checkout', async t => {
+test('Najmi OS live upstream bridge serves merged ERP products, banners and RFQ while retail checkout remains disabled', async t => {
  const mock = createMockErpServer();
  await new Promise(resolve => mock.server.listen(0, '127.0.0.1', resolve));
  t.after(() => mock.server.close());
@@ -131,21 +131,7 @@ test('Najmi OS live upstream bridge serves merged ERP products, banners, COD & W
  assert.equal(banners.banners[0].title_en, 'Shuwaikh Hardware Flash Offer');
 
  const cod = await (await fetch(`${base}/api/orders/cod-settings`)).json();
- assert.equal(cod.enabled, true);
- assert.equal(cod.whatsappQuoteEnabled, true);
- assert.equal(cod.standardDeliveryFee, 1.5);
-
- const quoteRes = await fetch(`${base}/api/cart/quote`, {
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ items: [{ productId: 'erp-live-9001', sku: 'NH-ROPE-12MM-BLUE', qty: 2 }], area: 'Shuwaikh' }),
- });
- assert.equal(quoteRes.status, 200);
- const quoteJson = await quoteRes.json();
- assert.equal(quoteJson.delivery_available, true);
- assert.equal(quoteJson.subtotal, 8.5);
- assert.equal(quoteJson.delivery_fee, 1.5);
- assert.equal(quoteJson.total, 10);
+ assert.equal(cod.enabled, false);
 
  const rfqRes = await fetch(`${base}/api/catalogue/rfq`, {
   method: 'POST',
@@ -161,10 +147,8 @@ test('Najmi OS live upstream bridge serves merged ERP products, banners, COD & W
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify({ customer: { name: 'Ali Trade', phone: '+965 55550000' }, items: [{ sku: 'NH-ROPE-12MM-BLUE', qty: 2 }] }),
  });
- assert.equal(checkoutRes.status, 200);
- const checkoutJson = await checkoutRes.json();
- assert.equal(checkoutJson.order.order_number, 'SO-TEST-001');
- assert.equal(mock.state.checkouts.length, 1);
+ assert.equal(checkoutRes.status, 409);
+ assert.equal(mock.state.checkouts.length, 0);
 
  // Also verify Cloudflare Worker proxy delegates cleanly when NAJMI_OS_API_URL is configured
  const worker = (await import('../cloudflare/worker.mjs')).default;
@@ -181,5 +165,5 @@ test('Najmi OS live upstream bridge serves merged ERP products, banners, COD & W
  assert.equal(workerJson.service, 'najmi-hardware-os-upstream');
  assert.equal(workerJson.mode, 'live_erp');
  assert.equal(workerJson.database, 'connected');
- assert.equal(workerJson.products, 1);
+ assert.equal(workerJson.products, data.products.length+1);
 });

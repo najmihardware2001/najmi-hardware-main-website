@@ -40,8 +40,9 @@ export default function ProductPage() {
     let isMounted = true;
     async function loadProduct() {
       if (!id) return;
-      if(getInitialCatalogue().product?.id===id){setProduct(getInitialCatalogue().product!);setLoading(false);return;}
-      setLoading(true);
+      const seeded=getInitialCatalogue().product?.id===id;
+      if(seeded){setProduct(getInitialCatalogue().product!);setLoading(false);}
+      else setLoading(true);
       setErrorMsg(null);
       try {
         const data = await api.getStorefrontProductById(id);

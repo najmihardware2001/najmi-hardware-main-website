@@ -1,97 +1,6 @@
 const express = require('express');
 
-function mapErpProduct(p, fallback) {
- const base = fallback ? { ...fallback } : {
-  id: p.id,
-  sku: p.sku,
-  slug: p.slug || String(p.sku || p.id).toLowerCase(),
-  name_en: p.name_en,
-  name_ar: p.name_ar || p.name_en,
-  short_description_en: p.short_description_en || '',
-  short_description_ar: p.short_description_ar || p.short_description_en || '',
-  details_en: p.short_description_en || '',
-  details_ar: p.short_description_ar || '',
-  status: p.active && p.website_published ? 'ACTIVE' : 'INACTIVE',
-  currency: 'KWD',
-  category_id: 1170,
-  category: { id: 1170, slug: String(p.category || 'hardware').toLowerCase().replace(/[^a-z0-9]+/g, '-'), name_en: p.category || 'Hardware', name_ar: p.category || 'هاردوير', priority: 10 },
-  brand: { id: 1, name: p.brand || 'Najmi Hardware', name_en: p.brand || 'Najmi Hardware', name_ar: p.brand || 'نجمي هاردوير', slug: 'najmi-hardware' },
-  primary_image: { url: p.image_url || '/uploads/aplus-approved-20261112/NEW-22--studio.webp', width: 800, height: 800, alt_en: p.name_en, alt_ar: p.name_ar || p.name_en },
-  card_gallery: [p.image_url || '/uploads/aplus-approved-20261112/NEW-22--studio.webp'],
-  images: [{ id: 'erp-' + p.id, url: p.image_url || '/uploads/aplus-approved-20261112/NEW-22--studio.webp', order: 1, image_order: 1 }],
-  enquiry_colours: (p.variants || []).map(v => v.color_name).filter(Boolean),
-  custom_fields: {
-   country_of_origin: p.country_of_origin || undefined,
-   whatsapp_quote_enabled: p.whatsapp_quote_enabled !== false,
-  },
-  discovery: { materials: [], constructions: [], skus: [p.sku, ...(p.variants || []).map(v => v.sku)] },
- };
-
- const avail = Number(p.available_stock || 0);
- const sellPrice = Number(p.price_mils || 0) > 0 ? p.selling_price : base.selling_price;
- const buyReady = Boolean(p.buy_online_ready);
- const variants = (p.variants && p.variants.length > 0 ? p.variants : [{
-  id: p.id,
-  sku: p.sku,
-  size_label: 'Standard',
-  color_name: '',
-  selling_price: sellPrice,
- }]).map(v => ({
-  id: v.id || p.id,
-  sku: v.sku || p.sku,
-  color: v.color_name || undefined,
-  color_ar: v.color_ar || undefined,
-  selling_unit: p.unit || 'pcs',
-  price_approved: buyReady || Number(p.price_mils || 0) > 0,
-  selling_price: v.selling_price || sellPrice,
-  inventory_quantity: avail,
-  verified_stock: avail,
-  is_purchase_eligible: buyReady,
-  attributes: { size_label: v.size_label || '' },
- }));
-
- return {
-  ...base,
-  sku: p.sku || base.sku,
-  name_en: p.name_en || base.name_en,
-  name_ar: p.name_ar || base.name_ar,
-  base_price: sellPrice,
-  selling_price: sellPrice,
-  regular_price: sellPrice,
-  inventory_quantity: avail,
-  verified_stock: avail,
-  stock_status: avail > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK',
-  price_approved: buyReady || Number(p.price_mils || 0) > 0,
-  is_purchase_eligible: buyReady,
-  variant_count: variants.length,
-  variants,
- };
-}
-
-function mergeCatalogueWithErp(staticData, erpFeed) {
- const staticList = staticData.products || [];
- const byKey = new Map();
- for (const item of staticList) {
-  if (item.sku) byKey.set(String(item.sku).toUpperCase(), item);
-  if (item.source_id) byKey.set(String(item.source_id).toUpperCase(), item);
-  if (item.slug) byKey.set(String(item.slug).toLowerCase(), item);
- }
-
- const merged = [];
- const usedKeys = new Set();
- for (const ep of (erpFeed.products || [])) {
-  const match =
-   byKey.get(String(ep.sku || '').toUpperCase()) ||
-   byKey.get(String(ep.slug || '').toLowerCase()) ||
-   null;
-  if (match) usedKeys.add(String(match.id));
-  merged.push(mapErpProduct(ep, match));
- }
- for (const sp of staticList) {
-  if (!usedKeys.has(String(sp.id))) merged.push(sp);
- }
- return merged;
-}
+const {mergeCatalogueWithErp} = require('../shared/erp-catalogue.cjs');
 
 function createCatalogueApp(data, options = {}) {
  const upstreamUrl = String(options.upstreamUrl !== undefined ? options.upstreamUrl : (process.env.NAJMI_OS_API_URL || '')).trim().replace(/\/+$/, '');
@@ -113,6 +22,18 @@ function createCatalogueApp(data, options = {}) {
  });
  app.use(express.json({ limit: '64kb' }));
  app.use('/api', (req, res, next) => { res.set('X-Robots-Tag', 'noindex'); next(); });
+ // Exercise the same connected API in local/Node previews and Cloudflare production.
+ if (upstreamUrl) app.use('/api', async (req, res, next) => {
+  try {
+   const worker = (await import('../cloudflare/worker.mjs')).default;
+   const response = await worker.fetch(new Request('http://localhost' + req.originalUrl, {
+    method: req.method,
+    ...(req.method === 'POST' ? {headers:{'Content-Type':'application/json'}, body:JSON.stringify(req.body)} : {}),
+   }), {NAJMI_OS_API_URL:upstreamUrl});
+   for (const [key,value] of response.headers) res.set(key,value);
+   res.status(response.status).send(Buffer.from(await response.arrayBuffer()));
+  } catch (error) { next(error); }
+ });
 
  async function fetchErpCatalog(q = '') {
   if (!upstreamUrl) return null;

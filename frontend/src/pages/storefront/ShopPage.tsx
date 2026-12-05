@@ -27,7 +27,7 @@ export default function ShopPage(){
    // Live Najmi Hardware OS upstream refresh without slowing down initial render
    fetch('/api/health').then(r=>r.ok?r.json():null).then(h=>{
     if(h&&h.database==='connected'&&active){
-     api.getStorefrontProducts({take:100}).then(res=>{if(active&&res.items.length)setProducts(res.items)}).catch(()=>{});
+     api.getStorefrontProducts({take:100}).then(res=>{if(active)setProducts(res.items)}).catch(()=>{});
     }
    }).catch(()=>{});
   }

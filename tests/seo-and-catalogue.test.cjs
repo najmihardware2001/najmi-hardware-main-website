@@ -27,7 +27,7 @@ test('all product HTML has unique metadata, product content, reciprocal language
 });
 test('sitemaps cover every language and product and exclude private routes',()=>{
  const pages=fs.readFileSync(path.join(dist,'sitemap-pages.xml'),'utf8'),products=fs.readFileSync(path.join(dist,'sitemap-products.xml'),'utf8');
- assert.equal((pages.match(/<url>/g)||[]).length,42);assert.equal((products.match(/<url>/g)||[]).length,116);
+ assert.equal((pages.match(/<url>/g)||[]).length,42);assert.equal((products.match(/<url>/g)||[]).length,data.products.length*2);
  for(const p of data.products)for(const prefix of ['','en/'])assert.ok(products.includes('<loc>https://najmihardware.com/'+prefix+'product/'+p.id+'</loc>'));
  assert.ok(!/\/(cart|admin|account|checkout|rfq-basket|quote|compare)[/<]/.test(pages+products));
  assert.ok(!products.includes('localhost'));assert.ok(!products.includes('#/'));assert.ok(fs.readFileSync(path.join(dist,'robots.txt'),'utf8').includes('Sitemap: https://najmihardware.com/sitemap.xml'));

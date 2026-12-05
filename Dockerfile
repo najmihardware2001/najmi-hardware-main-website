@@ -20,6 +20,9 @@ COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/frontend/dist ./frontend/dist
 COPY --from=build --chown=node:node /app/catalogue/public-catalogue.json ./catalogue/public-catalogue.json
 COPY --chown=node:node server/ ./server/
+COPY --chown=node:node shared/ ./shared/
+COPY --chown=node:node cloudflare/ ./cloudflare/
+COPY --chown=node:node frontend/src/content/search-pages.json ./frontend/src/content/search-pages.json
 COPY --chown=node:node package.json ./package.json
 USER node
 EXPOSE 8080
