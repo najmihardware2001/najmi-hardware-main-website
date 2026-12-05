@@ -13,6 +13,17 @@ test('ERP edits preserve public IDs and A+ galleries; unpublished items stay hid
  assert.ok(!mergeCatalogueWithErp(data,{products:[],unpublished_refs:[String(original.id)]}).some(p=>p.id===original.id));
 });
 
+test('ERP-managed gallery replaces bundled gallery and retains colour labels and main photo',()=>{
+ const original=data.products[0];
+ const photo={id:'photo-blue',url:'https://images.example.invalid/blue.webp',alt_text:'Blue rope',color_name:'Blue',position:1};
+ const p={id:'erp-id',external_id:String(original.id),active:true,website_published:true,name_en:original.name_en,photos_managed:true,image_url:photo.url,photos:[{...photo,id:'other',url:'https://images.example.invalid/use.webp',position:0},photo]};
+ const mapped=mergeCatalogueWithErp(data,{products:[p]}).find(item=>item.erp_product_id==='erp-id');
+ assert.equal(mapped.images.length,2);assert.equal(mapped.images[0].url,photo.url);assert.equal(mapped.images[0].colour,'Blue');
+ assert.deepEqual(mapped.gallery_priority_urls,mapped.images.map(item=>item.url));
+ p.photos=[];p.image_url=null;
+ assert.equal(mergeCatalogueWithErp(data,{products:[p]}).find(item=>item.erp_product_id==='erp-id').images.length,0);
+});
+
 test('Cloudflare serves live ERP catalogue and RFQs, and refuses checkout',async()=>{
  let received;
  const original=data.products[0];

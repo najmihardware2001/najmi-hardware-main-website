@@ -44,7 +44,16 @@ export default {
        if(url.pathname==='/api/health')return secure(Response.json({ok:true,service:'najmi-hardware-os-upstream',mode:'live_erp',database:'connected',rfq_enabled:feed.settings?.whatsapp_quote_enabled!==false,products:products.length},{headers:{'Cache-Control':'no-store'}}));
        if(url.pathname==='/api/banners')return secure(Response.json({banners:feed.banners||[]}));
        if(url.pathname==='/api/orders/cod-settings')return secure(Response.json({enabled:false}));
-       const dynamic=createCatalogueHandler({...data,products,total:products.length});
+       const configurations={...data.configurations};
+       for(const product of feed.products||[])if(product.photos_managed){
+        const publicProduct=products.find(p=>p.erp_product_id===product.id),id=publicProduct?.id;
+        if(id&&configurations[id]){
+         const seen=new Set();const colour_photos=[];
+         for(const photo of product.photos||[])if(photo.color_name&&!seen.has(photo.color_name)){seen.add(photo.color_name);colour_photos.push({colour:photo.color_name,url:photo.url,generated:photo.generated})}
+         configurations[id]={...configurations[id],colour_photos};
+        }
+       }
+       const dynamic=createCatalogueHandler({...data,products,configurations,total:products.length});
        if(url.pathname.startsWith('/api/products')||url.pathname==='/api/search'){
         const result=dynamic(url.pathname,url.searchParams,'GET',body);
         // Configuration/visuals also check publication so direct product links cannot bypass it.
