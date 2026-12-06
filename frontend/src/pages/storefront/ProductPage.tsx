@@ -236,6 +236,7 @@ export default function ProductPage() {
 
           {mediaList.length>1&&<p className="catalogue-help gallery-selection-note">{ar?'تصفح الصور لا يغير مواصفات طلبك. اختر اللون من قائمة الخيارات.':'Browsing photos keeps your order options unchanged. Choose your colour in the selector.'}</p>}
           <ProductImageNotice generated={colourImage?colourImageGenerated:undefined} product={product} url={displayMainImg}/>
+          {!!product.videos?.length&&<section aria-label={ar?'فيديوهات المنتج':'Product videos'} style={{marginTop:24}}><h2 style={{fontSize:'1rem',marginBottom:12}}>{ar?'شاهد المنتج':'Product videos'}</h2><div style={{display:'grid',gap:16}}>{product.videos.map(video=><figure key={video.id} style={{margin:0}}><video src={video.url} controls playsInline preload="none" aria-label={video.description} style={{width:'100%',aspectRatio:'16 / 9',borderRadius:12,background:'#f8fafc'}}/><figcaption style={{fontSize:12,color:'#64748b',marginTop:6}}>{video.description}{video.generated?(ar?' · توضيحي / مولّد بالذكاء الاصطناعي':' · Illustrative / AI-generated'):''}</figcaption></figure>)}</div></section>}
           {/* Gallery Thumbnails */}
           {mediaList.length > 1 && (
             <div className="product-thumbnails" style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 8 }}>

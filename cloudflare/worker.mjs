@@ -3,6 +3,14 @@ import {createCatalogueHandler} from './catalogue.mjs';
 import {mergeCatalogueWithErp} from '../shared/erp-catalogue.cjs';
 import searchPages from '../frontend/src/content/search-pages.json' with {type:'json'};
 const catalogue=createCatalogueHandler(data);
+// Share only overlapping public reads. A later request always checks publication again.
+const catalogReads=new Map();
+async function liveCatalogue(up){
+ if(catalogReads.has(up))return catalogReads.get(up);
+ const pending=(async()=>{const r=await fetch(up+'/api/v1/public/najmi/catalog',{signal:AbortSignal.timeout(8000)});if(!r.ok)throw Object.assign(Error('The connected catalogue is temporarily unavailable. Please retry.'),{status:503});return r.json()})();
+ catalogReads.set(up,pending);
+ try{return await pending}finally{if(catalogReads.get(up)===pending)catalogReads.delete(up)}
+}
 const publicPages=new Set(['/','/shop','/about','/contact','/brands/star-rope','/manufacturing','/industries','/wholesale','/bulk-quote','/find',...data.products.map(p=>'/product/'+p.id),...searchPages.collections.map(c=>'/collections/'+c.slug),...searchPages.guides.map(g=>'/guides/'+g.slug)]);
 const appPage=path=>/^\/(cart|checkout|account|compare|rfq-basket|admin|quote|order-confirmation)(\/|$)/.test(path)||path.startsWith('/shop/');
 async function jsonBody(request){
@@ -30,16 +38,15 @@ export default {
     if(env.NAJMI_OS_API_URL){
      const up=String(env.NAJMI_OS_API_URL).trim().replace(/\/+$/,'');
      if(url.pathname==='/api/checkout')return secure(Response.json({message:'Please request a quotation; online checkout is disabled.'},{status:409}));
+     if((request.method==='GET'||request.method==='HEAD')&&url.pathname==='/api/orders/cod-settings')return secure(Response.json({enabled:false}));
      if(request.method==='POST'&&(url.pathname==='/api/catalogue/rfq'||url.pathname==='/api/rfq')){
       const target=url.pathname==='/api/checkout'?'/api/v1/public/najmi/checkout':'/api/v1/public/najmi/rfq';
       const r=await fetch(up+target,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
       return secure(new Response(r.body,{status:r.status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}}));
      }
      if(request.method==='GET'||request.method==='HEAD'){
-      const r=await fetch(up+'/api/v1/public/najmi/catalog',{signal:AbortSignal.timeout(8000)});
-      if(!r.ok)return secure(Response.json({message:'The connected catalogue is temporarily unavailable. Please retry.'},{status:503,headers:{'Cache-Control':'no-store'}}));
-      if(r.ok){
-       const feed=await r.json();
+      {
+       const feed=await liveCatalogue(up);
        const products=mergeCatalogueWithErp(data,feed);
        if(url.pathname==='/api/health')return secure(Response.json({ok:true,service:'najmi-hardware-os-upstream',mode:'live_erp',database:'connected',rfq_enabled:feed.settings?.whatsapp_quote_enabled!==false,products:products.length},{headers:{'Cache-Control':'no-store'}}));
        if(url.pathname==='/api/banners')return secure(Response.json({banners:feed.banners||[]}));
@@ -49,7 +56,7 @@ export default {
         const publicProduct=products.find(p=>p.erp_product_id===product.id),id=publicProduct?.id;
         if(id&&configurations[id]){
          const seen=new Set();const colour_photos=[];
-         for(const photo of product.photos||[])if(photo.color_name&&!seen.has(photo.color_name)){seen.add(photo.color_name);colour_photos.push({colour:photo.color_name,url:photo.url,generated:photo.generated})}
+         for(const photo of product.photos||[])if(photo.media_type!=='video'&&photo.color_name&&!seen.has(photo.color_name)){seen.add(photo.color_name);colour_photos.push({colour:photo.color_name,url:photo.url,generated:photo.generated})}
          configurations[id]={...configurations[id],colour_photos};
         }
        }
@@ -73,10 +80,9 @@ export default {
    let liveProduct=false;
    if(env.NAJMI_OS_API_URL&&/^\/product\/[^/]+$/.test(path)&&(request.method==='GET'||request.method==='HEAD')){
     const up=String(env.NAJMI_OS_API_URL).trim().replace(/\/+$/,'');
-    const r=await fetch(up+'/api/v1/public/najmi/catalog',{signal:AbortSignal.timeout(8000)});
-    if(!r.ok)return secure(Response.json({message:'The connected catalogue is temporarily unavailable.'},{status:503,headers:{'Cache-Control':'no-store'}}));
+    const feed=await liveCatalogue(up);
     const ref=decodeURIComponent(path.slice('/product/'.length));
-    liveProduct=mergeCatalogueWithErp(data,await r.json()).some(p=>String(p.id)===ref||p.slug===ref);
+    liveProduct=mergeCatalogueWithErp(data,feed).some(p=>String(p.id)===ref||p.slug===ref);
     if(!liveProduct)return secure(new Response('Product not found',{status:404}));
    }
    const known=publicPages.has(path),interactive=appPage(path)||liveProduct;

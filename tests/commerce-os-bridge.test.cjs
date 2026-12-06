@@ -24,6 +24,18 @@ test('ERP-managed gallery replaces bundled gallery and retains colour labels and
  assert.equal(mergeCatalogueWithErp(data,{products:[p]}).find(item=>item.erp_product_id==='erp-id').images.length,0);
 });
 
+test('Product videos remain separate from image cards and website stock hold wins',()=>{
+ const original=data.products[0];
+ const image={id:'image',url:'https://images.example.invalid/rope.webp',media_type:'image',position:0};
+ const video={id:'video',url:'https://images.example.invalid/rope.mp4',media_type:'video',position:1,alt_text:'Synthetic product video'};
+ const p={id:'erp-video-product',external_id:String(original.id),active:true,website_published:true,name_en:original.name_en,photos_managed:true,image_url:image.url,available_stock:17,website_stock_hold:true,photos:[image,video]};
+ const mapped=mergeCatalogueWithErp(data,{products:[p]}).find(item=>item.erp_product_id===p.id);
+ assert.equal(mapped.images.length,1);assert.deepEqual(mapped.card_gallery,[image.url]);
+ assert.equal(mapped.videos.length,1);assert.equal(mapped.videos[0].url,video.url);
+ assert.equal(mapped.inventory_quantity,0);assert.equal(mapped.stock_status,'OUT_OF_STOCK');
+ assert.equal(mapped.is_purchase_eligible,false);
+});
+
 test('Cloudflare serves live ERP catalogue and RFQs, and refuses checkout',async()=>{
  let received;
  const original=data.products[0];

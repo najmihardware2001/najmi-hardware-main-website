@@ -105,6 +105,7 @@ export interface ApiProductTemplate {
   metadata?: any;
   variants: ApiProductVariant[];
   media?: ApiProductMedia[];
+  videos?: {id:string;url:string;description:string;generated?:boolean}[];
   createdAt: string;
   updatedAt?: string;
 }
@@ -1514,6 +1515,7 @@ class ApiService {
       },
       createdAt: p.created_at || new Date().toISOString(),
       variants: variantsList,
+      videos: (p.videos||[]).filter((video:any)=>typeof video.url==='string'&&video.url.startsWith('https://')).map((video:any)=>({id:String(video.id),url:video.url,description:video.alt_en||p.name_en,generated:video.generated===true})),
       media: (p.images || []).map((img: any, idx: number): ApiProductMedia => {
         const url = img.webp_url || img.local_path || img.url || img.cloudinary_url;
         return {

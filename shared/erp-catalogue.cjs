@@ -25,8 +25,9 @@ function mapErpProduct(p, fallback) {
   discovery: { materials: [], constructions: [], skus: [p.sku, ...(p.variants || []).map(v => v.sku)] },
  };
 
- const avail = Number(p.available_stock || 0);
- const photos=p.photos_managed ? [...(p.photos||[])].sort((a,b)=>Number(b.url===p.image_url)-Number(a.url===p.image_url)||a.position-b.position).map((photo,index)=>({id:photo.id,url:photo.url,alt_en:photo.alt_text||p.name_en,colour:photo.color_name||undefined,generated:photo.generated,image_order:index+1,order:index+1})) : null;
+ const avail = p.website_stock_hold ? 0 : Number(p.available_stock || 0);
+ const photos=p.photos_managed ? [...(p.photos||[])].filter(photo=>photo.media_type!=='video').sort((a,b)=>Number(b.url===p.image_url)-Number(a.url===p.image_url)||a.position-b.position).map((photo,index)=>({id:photo.id,url:photo.url,alt_en:photo.alt_text||p.name_en,colour:photo.color_name||undefined,generated:photo.generated,image_order:index+1,order:index+1})) : null;
+ const videos=(p.photos||[]).filter(photo=>photo.media_type==='video').map(photo=>({id:photo.id,url:photo.url,alt_en:photo.alt_text||p.name_en,colour:photo.color_name||undefined,generated:photo.generated}));
  const sellPrice = Number(p.price_mils || 0) > 0 ? p.selling_price : null;
  const buyReady = false; // Quote-first handover; retail needs verified SKU-level stock.
  const variants = (p.variants && p.variants.length > 0 ? p.variants : [{
@@ -51,6 +52,7 @@ function mapErpProduct(p, fallback) {
 
  return {
   ...base,
+  videos,
   ...(photos ? {images:photos,card_gallery:photos.map(photo=>photo.url),gallery_priority_urls:photos.map(photo=>photo.url),primary_image:{...base.primary_image,url:p.image_url||photos[0]?.url||''}} : {}),
   sku: p.sku || base.sku,
   erp_product_id: p.id,
