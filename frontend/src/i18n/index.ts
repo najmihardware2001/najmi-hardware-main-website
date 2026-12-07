@@ -1,6 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
+import {isDraftPreviewPath} from '../services/erpDraftPreview';
 
 // Import localizations
 import arCommon from './locales/ar-KW/common.json';
@@ -61,7 +62,7 @@ i18n
       // Prioritize localStorage to remember manual language switch
       order: ['localStorage', 'navigator'],
       // Only cache user's manual selection in localStorage
-      caches: ['localStorage'],
+      caches: isDraftPreviewPath()?[]:['localStorage'],
       // Force ar-KW as default if navigator says something else and no cache exists
       lookupLocalStorage: 'i18nextLng'
     },

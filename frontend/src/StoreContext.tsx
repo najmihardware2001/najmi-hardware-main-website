@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import {hasPrerender} from './services/initialCatalogue';
+import {isDraftPreviewPath} from './services/erpDraftPreview';
 import React, { createContext, useContext, useReducer, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -277,8 +278,8 @@ interface ToastState {
 // ── Provider ──
 export function StoreProvider({ children }: { children: ReactNode }) {
   const {i18n}=useTranslation();
-  const [state, dispatch] = useReducer(storeReducer, undefined, ()=>hasPrerender()?getDefaultState():loadStore());
-  React.useEffect(()=>{if(hasPrerender()&&localStorage.getItem('najmi-demo-store'))React.startTransition(()=>dispatch({type:'SET_STATE',payload:loadStore()}))},[]);
+  const [state, dispatch] = useReducer(storeReducer, undefined, ()=>hasPrerender()||isDraftPreviewPath()?getDefaultState():loadStore());
+  React.useEffect(()=>{if(!isDraftPreviewPath()&&hasPrerender()&&localStorage.getItem('najmi-demo-store'))React.startTransition(()=>dispatch({type:'SET_STATE',payload:loadStore()}))},[]);
   const [toast, setToast] = React.useState<ToastState>({ message: '', icon: 'check_circle', visible: false });
   const toastTimeoutRef = React.useRef<number | null>(null);
 

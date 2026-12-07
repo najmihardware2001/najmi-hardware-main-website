@@ -11,12 +11,14 @@ import RouteMetadata from '../components/RouteMetadata';
 import RouteScrollReset from '../components/RouteScrollReset';
 import {responsiveImage} from '../services/responsiveImages';
 import searchPages from '../content/search-pages.json';
+import {isDraftPreviewPath} from '../services/erpDraftPreview';
 
 export default function StorefrontLayout() {
   const copy = useStorefrontCopy();
   const { state } = useStore();
   const { i18n } = useTranslation();
   const location = useLocation();
+  const draftPreview=isDraftPreviewPath(location.pathname);
   const navigate=useNavigate(),ar=i18n.language==='ar-KW',say=(en:string,arabic:string)=>ar?arabic:en;
   const cartCount = getCartItemCount(state);
   const rfqCount = getRfqItemCount(state);
@@ -69,10 +71,10 @@ export default function StorefrontLayout() {
   };
 
   return (
-    <div className="storefront-shell im-storefront" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div className="storefront-shell im-storefront" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }} onClickCapture={event=>{if(draftPreview&&event.target instanceof Element&&event.target.closest('a,[data-testid="route-back"]')){event.preventDefault();event.stopPropagation()}}} onSubmitCapture={event=>{if(draftPreview){event.preventDefault();event.stopPropagation()}}}>
       <RouteScrollReset /><RouteMetadata />
       <a className="im-skip-link" href="#storefront-content" onClick={event=>{event.preventDefault();document.getElementById('storefront-content')?.focus()}}>{say('Skip to content','انتقل إلى المحتوى')}</a>
-      <header className="sticky-header im-header">
+      <header ref={element=>{if(element)element.inert=draftPreview}} className="sticky-header im-header">
        <div className="im-utility"><div className="im-wrap"><span className="im-utility-long">{say('KUWAIT ROPE & CORDAGE SPECIALIST / EST. 2001','متخصصون في الحبال بالكويت / منذ ٢٠٠١')}</span><span className="im-utility-short">{say('Shuwaikh, Kuwait','الشويخ، الكويت')}</span><a href={'tel:'+BUSINESS_CONTACTS.owner.phone}><span className="material-symbols-outlined" aria-hidden="true">call</span><bdi dir="ltr">{BUSINESS_CONTACTS.owner.displayPhone}</bdi></a></div></div>
        <div className="storefront-nav im-header-main im-wrap">
         <div className="storefront-brand-group"><button type="button" aria-label={copy('Open menu')} aria-haspopup="dialog" aria-expanded={mobileMenuOpen} className="im-icon-button im-menu-button" onClick={()=>setMobileMenuOpen(true)}><span className="material-symbols-outlined" aria-hidden="true">menu</span></button><Link to="/" className="storefront-brand"><img {...responsiveImage('/images/branding/najmi-logo.jpg','40px')} alt={say('Najmi Hardware logo','شعار نجمي هاردوير')} width="40" height="40"/><div><span className="im-brand-name">NAJMI</span><small>{copy('HARDWARE')}</small></div></Link></div>
@@ -113,7 +115,7 @@ export default function StorefrontLayout() {
       </main>
 
       {/* Footer */}
-      <footer className="storefront-footer" style={{
+      <footer ref={element=>{if(element)element.inert=draftPreview}} className="storefront-footer" style={{
         background: 'var(--primary)',
         color: 'var(--on-primary)',
         padding: '64px var(--margin-mobile) 32px',
@@ -160,9 +162,9 @@ export default function StorefrontLayout() {
         </div>
       </footer>
 
-      <nav className="im-wrap seo-directory" aria-label={say('Browse product categories','تصفح فئات المنتجات')}><nav>{searchPages.collections.map(c=><Link key={c.slug} to={'/collections/'+c.slug}>{ar?c.ar:c.en}</Link>)}</nav></nav>
+      <nav ref={element=>{if(element)element.inert=draftPreview}} className="im-wrap seo-directory" aria-label={say('Browse product categories','تصفح فئات المنتجات')}><nav>{searchPages.collections.map(c=><Link key={c.slug} to={'/collections/'+c.slug}>{ar?c.ar:c.en}</Link>)}</nav></nav>
       {/* Bottom Navigation (Mobile Only) */}
-      <nav className="bottom-nav hide-desktop im-mobile-nav" aria-label={say('Quick navigation','التنقل السريع')}>
+      <nav ref={element=>{if(element)element.inert=draftPreview}} className="bottom-nav hide-desktop im-mobile-nav" aria-label={say('Quick navigation','التنقل السريع')}>
         <div style={{
           display: 'flex', justifyContent: 'space-around', alignItems: 'center',
           height: 64, padding: '0 4px', margin: '0 auto'

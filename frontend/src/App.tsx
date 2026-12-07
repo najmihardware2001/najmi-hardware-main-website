@@ -10,6 +10,8 @@ import HomePage from './pages/storefront/HomePage';
 import GuidePage from './pages/storefront/GuidePage';
 import ShopPage from './pages/storefront/ShopPage';
 import ProductPage from './pages/storefront/ProductPage';
+import ErpDraftPreviewPage from './pages/storefront/ErpDraftPreviewPage';
+import ErpPreviewBridge from './components/ErpPreviewBridge';
 const CartPage = lazy(() => import('./pages/storefront/CartPage'));
 const CheckoutPage = lazy(() => import('./pages/storefront/CheckoutPage'));
 const OrderConfirmation = lazy(() => import('./pages/storefront/OrderConfirmation'));
@@ -45,7 +47,7 @@ const page = (Page: ComponentType) => <Suspense fallback={<PageLoading />}><Page
 
 function App() {
   return (
-    <Routes>
+    <><ErpPreviewBridge/><Routes>
       {/* Storefront Routes */}
       <Route element={<StorefrontLayout />}>
         <Route path="/" element={page(HomePage)} />
@@ -57,6 +59,7 @@ function App() {
         <Route path="/bulk-quote" element={page(BulkQuotePage)} />
         <Route path="/shop/:category" element={page(ShopPage)} />
         <Route path="/product/:id" element={page(ProductPage)} />
+        <Route path="/erp-preview" element={page(ErpDraftPreviewPage)} />
         <Route path="/cart" element={page(CartPage)} />
         <Route path="/checkout" element={page(CheckoutPage)} />
         <Route path="/order-confirmation/:id" element={page(OrderConfirmation)} />
@@ -84,7 +87,7 @@ function App() {
         <Route path="categories" element={page(AdminCategories)} />
         <Route path="settings" element={page(AdminSettings)} />
       </Route>
-    </Routes>
+    </Routes></>
   );
 }
 

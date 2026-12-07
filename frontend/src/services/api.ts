@@ -1,4 +1,5 @@
 import {correctedProductImages} from './productImageCorrections';
+import {isDraftPreviewPath} from './erpDraftPreview';
 /**
  * NAJMI HARDWARE — UNIFIED API INTEGRATION LAYER
  * 
@@ -32,6 +33,7 @@ export interface ApiProductVariant {
   diameterMm?: number;
   lengthValue?: number;
   lengthUnit?: string;
+  sizeLabel?: string;
   plyCount?: number;
   strandConstruction?: string;
   material?: string;
@@ -233,7 +235,7 @@ class ApiService {
   private orderTokens: Record<string, string> = {};
 
   constructor() {
-    if(typeof localStorage==='undefined')return;
+    if(typeof localStorage==='undefined'||isDraftPreviewPath())return;
     this.token = localStorage.getItem('najmi_token') || localStorage.getItem('najmi_erp_token') || localStorage.getItem('najmi_express_token');
     try {
       const stored = localStorage.getItem('najmi_order_tokens');
@@ -1455,6 +1457,7 @@ class ApiService {
           diameterMm: v.diameter_mm ? Number(v.diameter_mm) : undefined,
           lengthValue: v.length_value ? Number(v.length_value) : undefined,
           lengthUnit: v.length_unit,
+          sizeLabel: v.size_label || v.attributes?.size_label || undefined,
           color: v.color,
           colorAr: v.color_ar,
           strandConstruction: v.strand_construction || v.attributes?.strand_construction,

@@ -12,22 +12,28 @@ import MasterProductOptions from '../../components/MasterProductOptions';
 import {getInitialCatalogue} from '../../services/initialCatalogue';
 import APlusProductContent from '../../components/APlusProductContent';
 import { colourLabel } from '../../i18n/catalogueLabels';
+import {announcePreviewProduct} from '../../services/erpPreviewBridge';
+import {productGallery} from '../../services/productGallery';
 
-export default function ProductPage() {
+type ProductPreview={product:ApiProductTemplate;configuration:any;visuals:{assets:any[];specifications:any[]}|null};
+export default function ProductPage({preview}:{preview?:ProductPreview}={}) {
   const copy = useStorefrontCopy();
   const {visit,toggleCompare,compare,toggleSaved,saved}=useDiscovery();
   const [zoom,setZoom]=useState(false);
 
   const { t } = useTranslation(['common', 'navigation', 'products', 'checkout', 'wholesale', 'account']);
   const { i18n } = useTranslation();
-  const { id } = useParams<{ id: string }>();
+  const { id:routeId } = useParams<{ id: string }>();
+  const id=preview?.product.id||routeId;
   const navigate = useNavigate();
-  useEffect(()=>{if(id)visit(id)},[id]);
+  useEffect(()=>{if(id&&!preview)visit(id)},[id,preview]);
   const { dispatch, showToast } = useStore();
 
-  const [product, setProduct] = useState<ApiProductTemplate | null>(()=>getInitialCatalogue().product?.id===id?getInitialCatalogue().product!:null);
-  const [loading, setLoading] = useState(()=>!getInitialCatalogue().product);
+  const [product, setProduct] = useState<ApiProductTemplate | null>(()=>preview?.product||(getInitialCatalogue().product?.id===id?getInitialCatalogue().product!:null));
+  const [loading, setLoading] = useState(()=>!preview&&!getInitialCatalogue().product);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [resolvedFor,setResolvedFor]=useState(()=>getInitialCatalogue().product?.id===id?id:null);
+  useEffect(()=>{announcePreviewProduct(!preview&&!loading&&!errorMsg&&product&&resolvedFor===id?product.id:null);return()=>announcePreviewProduct(null)},[product,id,resolvedFor,loading,errorMsg,preview]);
 
   const [qty, setQty] = useState(1);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
@@ -37,17 +43,19 @@ export default function ProductPage() {
 
 
   useEffect(() => {
+    if(preview)return;
     let isMounted = true;
     async function loadProduct() {
       if (!id) return;
       const seeded=getInitialCatalogue().product?.id===id;
-      if(seeded){setProduct(getInitialCatalogue().product!);setLoading(false);}
+      if(seeded){setProduct(getInitialCatalogue().product!);setResolvedFor(id);setLoading(false);}
       else setLoading(true);
       setErrorMsg(null);
       try {
         const data = await api.getStorefrontProductById(id);
         if (isMounted) {
           setProduct(data);
+          setResolvedFor(id);
           setSelectedImageIndex(0);setColourImage(null);setGalleryPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
           setSelectedVariantId(null);
           if (data.variants && data.variants.length > 0) {
@@ -69,18 +77,14 @@ export default function ProductPage() {
     return () => {
       isMounted = false;
     };
-  }, [id]);
+  }, [id,preview]);
 
   const variant = useMemo(() => {
     return product?.variants?.find(v => v.id === selectedVariantId) || product?.variants?.[0]
       || (product ? { id: '', sku: product.code, sellingUnit: '', pricingStatus: 'DRAFT', retailPrice: null } as ApiProductVariant : undefined);
   }, [product, selectedVariantId]);
 
-  const mediaList = useMemo(()=>{
-    const seen=new Set<string>();
-    const priority:string[]=product?.metadata?.priorityGallery||[];
-    return (product?.media||[]).filter(m=>{const url=m.webpUrl||m.originalUrl;if(!url||seen.has(url))return false;seen.add(url);return true}).sort((a,b)=>{const ai=priority.indexOf(a.webpUrl||a.originalUrl),bi=priority.indexOf(b.webpUrl||b.originalUrl);return (ai<0?9999:ai)-(bi<0?9999:bi)});
-  },[product]);
+  const mediaList = useMemo(()=>productGallery(product),[product]);
   useEffect(()=>{setGalleryPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)},[id]);
   useEffect(()=>{if(colourImage){const index=mediaList.findIndex(m=>(m.webpUrl||m.originalUrl)===colourImage);if(index>=0)setSelectedImageIndex(index)}},[colourImage,mediaList]);
   const selectedMedia = mediaList[selectedImageIndex] || mediaList[0];
@@ -103,6 +107,7 @@ export default function ProductPage() {
     ? fullDescription.slice(shortDescription.length).trim() : fullDescription;
 
   const hasApprovedPrice = Boolean(
+    !preview &&
     variant &&
     variant.purchaseEligible && variant.availableStock != null && variant.availableStock > 0 &&
     variant.pricingStatus === 'APPROVED' &&
@@ -112,6 +117,7 @@ export default function ProductPage() {
   );
 
   const handleAddToCart = () => {
+    if(preview)return;
     if (!product || !variant) return;
     if (!hasApprovedPrice) {
       showToast('Price on request — added to RFQ basket', 'request_quote');
@@ -140,6 +146,7 @@ export default function ProductPage() {
   };
 
   const handleAddToRfq = () => {
+    if(preview)return;
     if (!product || !variant) return;
     // A simple listing has no variant ID to send to the variant RFQ basket.
     if (!variant.id) { navigate(`/contact?product=${encodeURIComponent(product.name)}`); return; }
@@ -186,7 +193,7 @@ export default function ProductPage() {
   return (
     <div className="im-product-page" style={{ display: 'flex', flexDirection: 'column' }}>
       {zoom&&displayMainImg&&<AccessibleDialog title={ar?(product.nameAr||product.name):product.name} onClose={()=>setZoom(false)} className="v2-zoom"><img src={displayMainImg} alt={ar?(product.nameAr||product.name):product.name}/></AccessibleDialog>}
-      <div className="im-wrap v2-product-tools"><button onClick={()=>toggleCompare(product.id)} aria-pressed={compare.includes(product.id)}>{ar?'مقارنة':'Compare'}</button><button onClick={()=>toggleSaved(product.id)} aria-pressed={saved.includes(product.id)}>{saved.includes(product.id)?(ar?'تم الحفظ':'Saved'):(ar?'حفظ المنتج':'Save product')}</button><Link to="/bulk-quote">{ar?'عرض سعر بالجملة':'Bulk quote'}</Link></div>
+      <div className="im-wrap v2-product-tools"><button disabled={!!preview} onClick={()=>toggleCompare(product.id)} aria-pressed={compare.includes(product.id)}>{ar?'مقارنة':'Compare'}</button><button disabled={!!preview} onClick={()=>toggleSaved(product.id)} aria-pressed={saved.includes(product.id)}>{saved.includes(product.id)?(ar?'تم الحفظ':'Saved'):(ar?'حفظ المنتج':'Save product')}</button><Link to="/bulk-quote">{ar?'عرض سعر بالجملة':'Bulk quote'}</Link></div>
       <nav className="im-wrap im-breadcrumb" aria-label={ar?'مسار التنقل':'Breadcrumb'}><Link to="/shop">{ar?'المنتجات':'Products'}</Link><span aria-hidden="true">/</span><span>{ar?(product.nameAr||product.name):product.name}</span></nav>
       <div className="container-app product-overview" data-testid="product-overview">
         <div className="product-mobile-title">
@@ -307,7 +314,7 @@ export default function ProductPage() {
           {variant.id && <span className="text-label-sm" style={{ color: 'var(--outline)', textTransform: 'uppercase', marginTop: 8 }}> {copy("SKU:")} {variant.sku}
           </span>}
 
-          {product.metadata?.master46 && <><ul className='catalogue-highlights'>{(product.metadata.listingContent?.[i18n.language === 'ar-KW' ? 'features_ar' : 'features_en'] || []).map((f:string)=><li key={f}>{f}</li>)}</ul><MasterProductOptions product={product} onImage={(url,generated,colour)=>{setColourImage(url);setColourImageGenerated(generated);if(url){const index=mediaList.findIndex(m=>(m.webpUrl||m.originalUrl)===url||m.colour===colour);if(index>=0){setSelectedImageIndex(index)}setGalleryPlaying(false)}}}/></>}
+          {product.metadata?.master46 && <><ul className='catalogue-highlights'>{(product.metadata.listingContent?.[i18n.language === 'ar-KW' ? 'features_ar' : 'features_en'] || []).map((f:string)=><li key={f}>{f}</li>)}</ul><MasterProductOptions product={product} previewConfiguration={preview?.configuration} readOnly={!!preview} onImage={(url,generated,colour)=>{setColourImage(url);setColourImageGenerated(generated);if(url){const index=mediaList.findIndex(m=>(m.webpUrl||m.originalUrl)===url||m.colour===colour);if(index>=0){setSelectedImageIndex(index)}setGalleryPlaying(false)}}}/></>}
           {!product.metadata?.master46 && <>
           {/* Pricing Header */}
           <div style={{ marginTop: 24, paddingBottom: 20, borderBottom: '1px solid var(--outline-variant)' }}>
@@ -360,7 +367,7 @@ export default function ProductPage() {
                 {product.variants.map((v) => {
                   const isSelected = v.id === variant.id;
                   const vPrice = v.retailPrice !== null && v.retailPrice !== undefined ? `${Number(v.retailPrice).toFixed(3)} KWD` : 'RFQ';
-                  const label = v.diameterMm ? `${v.diameterMm}mm` : (v.lengthValue ? `${v.lengthValue} ${v.lengthUnit || 'm'}` : v.sku);
+                  const label = [v.sizeLabel||(v.diameterMm ? `${v.diameterMm}mm` : (v.lengthValue ? `${v.lengthValue} ${v.lengthUnit || 'm'}` : '')),v.color&&colourLabel(v.color,ar)].filter(Boolean).join(' · ')||v.sku;
                   return (
                     <button
                       key={v.id}
@@ -441,14 +448,14 @@ export default function ProductPage() {
             
             {hasApprovedPrice ? (
               <div style={{ flex: 1, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <button className="btn btn-primary" style={{ flex: 1, minWidth: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }} onClick={handleAddToCart}>
-                  <span className="material-symbols-outlined">shopping_bag</span> {copy("Add to Cart |")} {(Number(variant.retailPrice) * qty).toFixed(3)} {copy("KWD")} </button>
-                <button className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0 16px' }} onClick={handleAddToRfq} title={copy("Request contractor or wholesale volume quotation")}>
-                  <span className="material-symbols-outlined" style={{ fontSize: 20 }}>request_quote</span> {copy("Request Quote")} </button>
+                <button disabled={!!preview} className="btn btn-primary" style={{ flex: 1, minWidth: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }} onClick={handleAddToCart}>
+                  <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span> {copy("Add to Cart |")} {(Number(variant.retailPrice) * qty).toFixed(3)} {copy("KWD")} </button>
+                <button disabled={!!preview} className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0 16px' }} onClick={handleAddToRfq} title={copy("Request contractor or wholesale volume quotation")}>
+                  <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: 20 }}>request_quote</span> {copy("Request Quote")} </button>
               </div>
             ) : (
-              <button className="btn btn-primary" style={{ flex: 1 }} onClick={handleAddToRfq}>
-                <span className="material-symbols-outlined">request_quote</span> {i18n.language === 'ar-KW' ? 'طلب عرض سعر' : 'Request Quotation'}
+              <button disabled={!!preview} className="btn btn-primary" style={{ flex: 1 }} onClick={handleAddToRfq}>
+                <span className="material-symbols-outlined" aria-hidden="true">request_quote</span> {i18n.language === 'ar-KW' ? 'طلب عرض سعر' : 'Request Quotation'}
               </button>
             )}
           </div>
@@ -484,7 +491,7 @@ export default function ProductPage() {
 
         </div>
       </div>
-      {product.metadata?.master46 && <APlusProductContent product={product}/>} 
+      {product.metadata?.master46 && <APlusProductContent product={product} previewVisuals={preview?.visuals} readOnly={!!preview}/>}
     </div>
   );
 }

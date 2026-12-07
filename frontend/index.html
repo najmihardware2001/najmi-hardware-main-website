@@ -2,11 +2,17 @@
 <html lang="en">
   <head>
     <!-- Google tag -->
-    <script data-google-tag async src="https://www.googletagmanager.com/gtm.js?id=AW-954800159"></script>
     <script data-google-tag>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
+      if (!/^\/(?:en\/)?erp-preview\/?$/.test(location.pathname)) {
+        const googleTag = document.createElement('script');
+        googleTag.async = true;
+        googleTag.src = 'https://www.googletagmanager.com/gtm.js?id=AW-954800159';
+        googleTag.setAttribute('data-google-tag', '');
+        document.head.appendChild(googleTag);
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function(){window.dataLayer.push(arguments);};
+        window.gtag('js', new Date());
+      }
     </script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />

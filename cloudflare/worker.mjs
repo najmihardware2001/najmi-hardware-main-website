@@ -12,7 +12,7 @@ async function liveCatalogue(up){
  try{return await pending}finally{if(catalogReads.get(up)===pending)catalogReads.delete(up)}
 }
 const publicPages=new Set(['/','/shop','/about','/contact','/brands/star-rope','/manufacturing','/industries','/wholesale','/bulk-quote','/find',...data.products.map(p=>'/product/'+p.id),...searchPages.collections.map(c=>'/collections/'+c.slug),...searchPages.guides.map(g=>'/guides/'+g.slug)]);
-const appPage=path=>/^\/(cart|checkout|account|compare|rfq-basket|admin|quote|order-confirmation)(\/|$)/.test(path)||path.startsWith('/shop/');
+const appPage=path=>/^\/(cart|checkout|account|compare|rfq-basket|admin|quote|order-confirmation)(\/|$)/.test(path)||path==='/erp-preview'||path.startsWith('/shop/');
 async function jsonBody(request){
  if(Number(request.headers.get('content-length')||0)>65536)throw Object.assign(Error('Request is too large'),{status:413});
  const reader=request.body?.getReader();let bytes=0,chunks=[];

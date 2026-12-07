@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
+import {isDraftPreviewPath} from '../services/erpDraftPreview';
 
 const STORAGE = 'najmi-route-positions-v3';
 type Position = { path: string; x: number; y: number; time: number };
@@ -12,12 +13,14 @@ export default function RouteScrollReset() {
   const navigationType = useNavigationType();
 
   useLayoutEffect(() => {
+    if(isDraftPreviewPath(location.pathname))return;
     const previous = window.history.scrollRestoration;
     window.history.scrollRestoration = 'manual';
     return () => { window.history.scrollRestoration = previous; };
   }, []);
 
   useLayoutEffect(() => {
+    if(isDraftPreviewPath(location.pathname))return;
     const key = location.key, path = location.pathname + location.search;
     const saved = positions()[key];
     const target = navigationType === 'POP' && saved?.path === path ? saved : null;
