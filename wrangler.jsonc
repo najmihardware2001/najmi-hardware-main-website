@@ -27,6 +27,6 @@
   },
   "vars": {
     "INDEXING_ENABLED": "true",
-    "NAJMI_OS_API_URL": "https://najmi-commerce-api.onrender.com"
+    "NAJMI_OS_API_URL": "https://najmi-commerce-api-sg.onrender.com"
   }
 }
