@@ -1,17 +1,19 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <!-- Google tag -->
+    <!-- Google Ads: public storefront only; retain the existing Ads destination. -->
     <script data-google-tag>
-      if (!/^\/(?:en\/)?erp-preview\/?$/.test(location.pathname)) {
-        const googleTag = document.createElement('script');
-        googleTag.async = true;
-        googleTag.src = 'https://www.googletagmanager.com/gtm.js?id=AW-954800159';
-        googleTag.setAttribute('data-google-tag', '');
-        document.head.appendChild(googleTag);
+      if (!/^\/(?:en\/)?(?:erp-preview|admin)(?:\/|$)/.test(location.pathname)) {
         window.dataLayer = window.dataLayer || [];
         window.gtag = function(){window.dataLayer.push(arguments);};
         window.gtag('js', new Date());
+        window.gtag('config', 'AW-954800159');
+        window.gtag('config', 'AW-18638067747');
+        const googleTag = document.createElement('script');
+        googleTag.async = true;
+        googleTag.src = 'https://www.googletagmanager.com/gtag/js?id=AW-18638067747';
+        googleTag.setAttribute('data-google-tag', '');
+        document.head.appendChild(googleTag);
       }
     </script>
     <meta charset="UTF-8" />
