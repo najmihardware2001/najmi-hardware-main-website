@@ -20,7 +20,7 @@ export default function RouteMetadata(){
  useEffect(()=>{
   if(pathname.startsWith('/product/'))return;
   const collection=searchPages.collections.find(c=>pathname==='/collections/'+c.slug),guide=searchPages.guides.find(g=>pathname==='/guides/'+g.slug);
-  if(collection||guide){applySeo({path:pathname,title:collection?(ar?collection.titleAr:collection.titleEn):(ar?guide!.ar:guide!.en)+' | Najmi Hardware Kuwait',description:collection?(ar?collection.introAr:collection.introEn):(ar?guide!.descriptionAr:guide!.descriptionEn),ar,noindex:!!search});return;}
+  if(collection||guide){applySeo({path:pathname,title:collection?(ar?collection.titleAr:collection.titleEn):(ar?guide!.ar+' | نجمي هاردوير الكويت':guide!.en+' | Najmi Hardware Kuwait'),description:collection?(ar?collection.introAr:collection.introEn):(ar?guide!.descriptionAr:guide!.descriptionEn),ar,noindex:!!search});return;}
   const description=ar?'نجمي هاردوير في الشويخ، الكويت، منذ 2001. استكشف الحبال والخيوط ومقابض الأكياس والشرائط واطلب عرض سعر بالمقاس واللون والكمية.':'Najmi Hardware in Shuwaikh, Kuwait, established 2001. Explore ropes, cordage, bag handles and ribbons. Request a quote by size, colour and quantity.';
   applySeo({path:pathname.startsWith('/shop/')?'/shop':pathname,title:titles[pathname]?.[ar?1:0]||(ar?'نجمي هاردوير الكويت':'Najmi Hardware Kuwait'),description,ar,noindex:!titles[pathname]||!!search});
  },[pathname,search,ar]);

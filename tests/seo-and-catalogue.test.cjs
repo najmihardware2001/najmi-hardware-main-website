@@ -27,7 +27,7 @@ test('all product HTML has unique metadata, product content, reciprocal language
 });
 test('sitemaps cover every language and product and exclude private routes',()=>{
  const pages=fs.readFileSync(path.join(dist,'sitemap-pages.xml'),'utf8'),products=fs.readFileSync(path.join(dist,'sitemap-products.xml'),'utf8');
- assert.equal((pages.match(/<url>/g)||[]).length,42);assert.equal((products.match(/<url>/g)||[]).length,data.products.length*2);
+ assert.equal((pages.match(/<url>/g)||[]).length,2*(10+search.collections.length+search.guides.length));assert.equal((products.match(/<url>/g)||[]).length,data.products.length*2);
  for(const p of data.products)for(const prefix of ['','en/'])assert.ok(products.includes('<loc>https://najmihardware.com/'+prefix+'product/'+p.id+'</loc>'));
  assert.ok(!/\/(cart|admin|account|checkout|rfq-basket|quote|compare)[/<]/.test(pages+products));
  assert.ok(!products.includes('localhost'));assert.ok(!products.includes('#/'));assert.ok(fs.readFileSync(path.join(dist,'robots.txt'),'utf8').includes('Sitemap: https://najmihardware.com/sitemap.xml'));
@@ -58,3 +58,36 @@ test('official source includes no synthetic customer/order seeds or environment 
  for(const folder of [root,path.join(root,'backend'),path.join(root,'frontend')])assert.ok(!fs.existsSync(path.join(folder,'.env')));
  assert.ok(!/"(?:cost_price|password_hash|source_client_sales_price)"/.test(JSON.stringify(data)));
 });
+const search=require('../frontend/src/content/search-pages.json');
+for (const prefix of ['','en/']) {
+ const html=route=>fs.readFileSync(path.join(dist,prefix,route,'index.html'),'utf8');
+ test('localized collection contents and guide links '+(prefix||'ar'),()=>{
+  for(const c of search.collections){
+   assert.ok(c.refs.length>0);
+   const page=html('collections/'+c.slug);
+   const schema=JSON.parse(page.match(/<script id="seo-prerender-schema" type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+   const results=schema['@graph'].find(n=>n['@type']==='CollectionPage').mainEntity.itemListElement;
+   assert.equal(results.length,c.refs.length,c.slug);
+   assert.ok(/<title>[^<]*2001<\/title>/.test(page),c.slug);
+   const guides=search.guides.filter(g=>g.collection===c.slug||g.relatedCollections.includes(c.slug));
+   assert.ok(guides.length,c.slug);
+   for(const guide of guides)assert.ok(page.includes('href="/'+prefix+'guides/'+guide.slug+'"'),c.slug);
+  }
+ });
+ test('visible answers match FAQ markup and internal links '+(prefix||'ar'),()=>{
+  for(const g of search.guides){
+   const page=html('guides/'+g.slug);
+   const nodes=Array.from(page.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs),m=>JSON.parse(m[1])).flatMap(n=>n['@graph']||[n]);
+   const faq=nodes.filter(n=>n['@type']==='FAQPage');
+   assert.equal(faq.length,1,g.slug);
+   assert.equal(faq[0].mainEntity.length,g.faq.length);
+   assert.ok(page.includes('href="/'+prefix+'collections/'+g.collection+'"'));
+   assert.ok(page.includes('href="/'+prefix+'bulk-quote"'));
+   for(const q of faq[0].mainEntity){
+    assert.ok(page.includes('<summary>'+q.name+'</summary>'),g.slug);
+    assert.ok(page.includes('<p>'+q.acceptedAnswer.text+'</p>'),g.slug);
+   }
+   for(const lang of ['en-KW','ar-KW','x-default'])assert.ok(page.includes('hreflang="'+lang+'"'));
+  }
+ });
+}
